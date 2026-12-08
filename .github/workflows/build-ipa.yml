@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-ipa:
     name: Compila ArenaAI.ipa senza firma
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:
