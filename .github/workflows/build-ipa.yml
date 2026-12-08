@@ -1,0 +1,222 @@
+name: Build IPA (ArenaAI)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Compila ArenaAI.ipa senza firma
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verifica toolchain
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          xcodebuild -version
+          pod --version || echo "CocoaPods non disponibile: Capacitor userà la modalità predefinita."
+
+      - name: Installazione dipendenze npm
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx cap --version
+
+      - name: Generazione piattaforma iOS
+        run: |
+          set -euo pipefail
+          if [ ! -d ios ]; then
+            echo "Cartella ios assente: la genero con 'npx cap add ios'."
+            npx cap add ios
+          else
+            echo "Cartella ios già presente: salto 'cap add ios'."
+          fi
+          test -d ios/App/App.xcodeproj
+
+      - name: Sync degli asset web e dei plugin
+        run: |
+          set -euo pipefail
+          npx cap sync ios
+          test -f ios/App/App/Info.plist
+
+      - name: Configurazione Info.plist (nome, orientamenti, permessi in italiano)
+        run: |
+          set -euo pipefail
+          PLIST="ios/App/App/Info.plist"
+          PB=/usr/libexec/PlistBuddy
+          if [ ! -f "$PLIST" ]; then
+            echo "::error::Info.plist non trovato in $PLIST"
+            exit 1
+          fi
+
+          set_stringa() {
+            local chiave="$1"
+            local valore="$2"
+            if ! $PB -c "Set :$chiave $valore" "$PLIST" >/dev/null 2>&1; then
+              $PB -c "Add :$chiave string $valore" "$PLIST"
+            fi
+          }
+
+          set_array() {
+            local chiave="$1"
+            shift
+            $PB -c "Delete :$chiave" "$PLIST" >/dev/null 2>&1 || true
+            $PB -c "Add :$chiave array" "$PLIST"
+            local indice=0
+            local valore
+            for valore in "$@"; do
+              $PB -c "Add :$chiave:$indice string $valore" "$PLIST"
+              indice=$((indice + 1))
+            done
+          }
+
+          # Nome visibile sul dispositivo
+          set_stringa "CFBundleDisplayName" "ArenaAI"
+          set_stringa "CFBundleName" "ArenaAI"
+
+          # Orientamenti: iPhone portrait + landscape, iPad tutti gli orientamenti
+          set_array "UISupportedInterfaceOrientations" \
+            "UIInterfaceOrientationPortrait" \
+            "UIInterfaceOrientationLandscapeLeft" \
+            "UIInterfaceOrientationLandscapeRight"
+
+          set_array "UISupportedInterfaceOrientations~ipad" \
+            "UIInterfaceOrientationPortrait" \
+            "UIInterfaceOrientationPortraitUpsideDown" \
+            "UIInterfaceOrientationLandscapeLeft" \
+            "UIInterfaceOrientationLandscapeRight"
+
+          # Permessi per allegati e messaggi vocali della chat (testi in italiano)
+          set_stringa "NSCameraUsageDescription" \
+            "ArenaAI usa la fotocamera solo quando scegli di scattare una foto da allegare a un messaggio nella chat di Arena AI."
+          set_stringa "NSMicrophoneUsageDescription" \
+            "ArenaAI usa il microfono solo quando registri un messaggio vocale nella chat di Arena AI."
+          set_stringa "NSPhotoLibraryUsageDescription" \
+            "ArenaAI accede alle foto solo quando scegli un allegato da inviare nella chat di Arena AI."
+          set_stringa "NSPhotoLibraryAddUsageDescription" \
+            "ArenaAI salva nella libreria foto solo le immagini che decidi di scaricare dalla chat di Arena AI."
+
+          echo "--- Info.plist configurato ---"
+          $PB -c "Print" "$PLIST"
+
+      - name: Build senza firma (xcodebuild)
+        run: |
+          set -euo pipefail
+
+          # Nota sul workspace: 'npx cap add ios' esegue 'pod install' e produce
+          # ios/App/App.xcworkspace. Quando il workspace esiste la build DEVE usarlo,
+          # altrimenti i target dei Pod (Capacitor, CapacitorApp, ...) non vengono
+          # risolti e il link fallisce. In assenza del workspace si compila il progetto.
+          #
+          # Nota sui flag: PRODUCT_BUNDLE_IDENTIFIER viene forzato a com.esempio.arenaai
+          # (lo stesso valore di capacitor.config.json). PRODUCT_NAME non viene invece
+          # sovrascritto a livello globale perché, con un workspace CocoaPods, verrebbe
+          # applicato anche ai target dei framework e li rinominerebbe, rompendo il link.
+          # Il bundle compilato resta quindi App.app e viene rinominato in ArenaAI.app
+          # durante il packaging; il nome mostrato all'utente è CFBundleDisplayName.
+          #
+          # CODE_SIGNING_ALLOWED=NO / CODE_SIGNING_REQUIRED=NO / CODE_SIGN_IDENTITY=""
+          # producono un binario non firmato, cioè l'IPA che verrà firmato al sideload.
+          IMPOSTAZIONI=(
+            -scheme App
+            -configuration Release
+            -sdk iphoneos
+            -destination "generic/platform=iOS"
+            -derivedDataPath build
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=""
+            CODE_SIGNING_ENTITLEMENTS=""
+            DEVELOPMENT_TEAM=""
+            PRODUCT_BUNDLE_IDENTIFIER=com.esempio.arenaai
+          )
+
+          if [ -d ios/App/App.xcworkspace ]; then
+            echo "Build tramite workspace (CocoaPods rilevato)."
+            xcodebuild -workspace ios/App/App.xcworkspace "${IMPOSTAZIONI[@]}"
+          else
+            echo "Build tramite progetto (nessun workspace presente)."
+            xcodebuild -project ios/App/App.xcodeproj "${IMPOSTAZIONI[@]}"
+          fi
+
+      - name: Creazione di Payload/ArenaAI.app e ArenaAI.ipa
+        run: |
+          set -euo pipefail
+          BIN="build/Build/Products/Release-iphoneos"
+          if [ ! -d "$BIN" ]; then
+            echo "::error::Cartella di build non trovata in $BIN"
+            exit 1
+          fi
+          ls -la "$BIN"
+
+          APP_DIR=""
+          if [ -d "$BIN/ArenaAI.app" ]; then
+            APP_DIR="$BIN/ArenaAI.app"
+          elif [ -d "$BIN/App.app" ]; then
+            APP_DIR="$BIN/App.app"
+          else
+            APP_DIR="$(find "$BIN" -maxdepth 1 -type d -name '*.app' | head -n 1)"
+          fi
+
+          if [ -z "${APP_DIR:-}" ] || [ ! -d "$APP_DIR" ]; then
+            echo "::error::Nessun bundle .app compilato in $BIN"
+            exit 1
+          fi
+          echo "Bundle compilato trovato: $APP_DIR"
+
+          rm -rf Payload ArenaAI.ipa
+          mkdir -p Payload
+          cp -R "$APP_DIR" "Payload/ArenaAI.app"
+
+          PB=/usr/libexec/PlistBuddy
+          echo "CFBundleIdentifier: $($PB -c 'Print :CFBundleIdentifier' 'Payload/ArenaAI.app/Info.plist')"
+          echo "CFBundleDisplayName: $($PB -c 'Print :CFBundleDisplayName' 'Payload/ArenaAI.app/Info.plist')"
+          echo "CFBundleExecutable: $($PB -c 'Print :CFBundleExecutable' 'Payload/ArenaAI.app/Info.plist')"
+          test -x "Payload/ArenaAI.app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' 'Payload/ArenaAI.app/Info.plist')"
+
+          zip -q -r -y ArenaAI.ipa Payload -x "*.DS_Store"
+          ls -lh ArenaAI.ipa
+
+      - name: Controllo finale del contenuto dell'IPA
+        run: |
+          set -euo pipefail
+          unzip -l ArenaAI.ipa > elenco-ipa.txt
+          cat elenco-ipa.txt
+
+          if ! grep -q "Payload/ArenaAI.app/" elenco-ipa.txt; then
+            echo "::error::Payload/ArenaAI.app non è presente nell'IPA"
+            exit 1
+          fi
+          if ! grep -q "Payload/ArenaAI.app/Info.plist" elenco-ipa.txt; then
+            echo "::error::Payload/ArenaAI.app/Info.plist non è presente nell'IPA"
+            exit 1
+          fi
+          echo "Verifica superata: Payload/ArenaAI.app presente in ArenaAI.ipa"
+
+      - name: Upload dell'artifact ArenaAI.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArenaAI-ipa
+          path: ArenaAI.ipa
+          if-no-files-found: error
+          retention-days: 30
