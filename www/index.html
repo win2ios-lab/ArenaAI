@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ArenaAI" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>ArenaAI</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="schermo" id="schermo">
+
+    <header class="intestazione">
+      <svg class="logo" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo ArenaAI">
+        <defs>
+          <linearGradient id="gradienteLogo" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#7c5cff" />
+            <stop offset="100%" stop-color="#22d3ee" />
+          </linearGradient>
+        </defs>
+        <rect x="3" y="3" width="90" height="90" rx="24" fill="url(#gradienteLogo)" opacity="0.16" />
+        <circle class="logo-anello" cx="48" cy="48" r="33" fill="none" stroke="url(#gradienteLogo)"
+                stroke-width="4" stroke-linecap="round" stroke-dasharray="150 58" />
+        <path d="M48 24 L64.5 65 H55.6 L48 43.6 L40.4 65 H31.5 Z" fill="url(#gradienteLogo)" />
+      </svg>
+      <p class="nome-app">ArenaAI</p>
+    </header>
+
+    <section class="pannello" id="pannello-caricamento" aria-labelledby="titolo-caricamento">
+      <h1 class="pannello-titolo" id="titolo-caricamento">Connessione ad Arena AI…</h1>
+      <p class="pannello-testo">Sto aprendo il sito ufficiale a tutto schermo. Serve una connessione a internet.</p>
+      <div class="caricatore" role="progressbar" aria-label="Indicatore di caricamento"
+           aria-valuetext="Connessione ad Arena AI in corso"></div>
+    </section>
+
+    <section class="pannello" id="pannello-offline" aria-labelledby="titolo-offline" hidden>
+      <h1 class="pannello-titolo" id="titolo-offline">Sei offline</h1>
+      <p class="pannello-testo">ArenaAI ha bisogno di una connessione a internet per aprire Arena AI.
+        Controlla il Wi‑Fi o i dati cellulare, poi riprova.</p>
+      <button class="pulsante" type="button" data-azione="riprova"
+              aria-label="Riprova a connettersi ad Arena AI">Riprova</button>
+    </section>
+
+    <section class="pannello" id="pannello-errore" aria-labelledby="titolo-errore" hidden>
+      <h1 class="pannello-titolo" id="titolo-errore">Arena AI non risponde</h1>
+      <p class="pannello-testo">La connessione è attiva, ma il sito non è stato caricato in questa schermata.
+        Attendi qualche secondo e riprova.</p>
+      <button class="pulsante" type="button" data-azione="riprova"
+              aria-label="Riprova a caricare Arena AI">Riprova</button>
+    </section>
+
+    <p class="nota-piede">Accesso solo sul sito ufficiale arena.ai · Nessun tracciamento, nessuna analytics</p>
+
+    <p class="solo-lettori" id="annunci" role="status" aria-live="polite"></p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

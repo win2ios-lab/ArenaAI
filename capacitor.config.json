@@ -1,0 +1,50 @@
+{
+  "appId": "com.esempio.arenaai",
+  "appName": "ArenaAI",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "zoomEnabled": true,
+  "loggingBehavior": "none",
+  "server": {
+    "url": "https://arena.ai",
+    "cleartext": false,
+    "errorPath": "index.html",
+    "allowNavigation": [
+      "arena.ai",
+      "*.arena.ai",
+      "accounts.google.com",
+      "*.google.com",
+      "*.googleusercontent.com",
+      "appleid.apple.com",
+      "*.apple.com",
+      "*.icloud.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#000000",
+    "scrollEnabled": true,
+    "allowsLinkPreview": true,
+    "zoomEnabled": true,
+    "limitsNavigationsToAppBoundDomains": false,
+    "preferredContentMode": "mobile",
+    "handleApplicationNotifications": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 300,
+      "backgroundColor": "#0b0d12",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#000000",
+      "overlaysWebView": false
+    }
+  }
+}
